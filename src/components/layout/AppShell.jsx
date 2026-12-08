@@ -2,7 +2,7 @@ import React from "react";
 import Head from "next/head";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/router";
+import { signOut } from "next-auth/react";
 
 import { fullName, initials, useCurrentUser } from "@/src/lib/user";
 
@@ -23,15 +23,6 @@ const OUTREACH_URL = "https://royalsoutreach.com/admin";
  */
 export default function AppShell({ title, active, band, bandClass = "", width = 1240, children }) {
   const user = useCurrentUser();
-  const router = useRouter();
-
-  const signOut = async () => {
-    try {
-      await fetch("/api/logout", { method: "POST" });
-    } finally {
-      router.push("/login");
-    }
-  };
 
   const navLink = (isActive) =>
     `text-[.92rem] no-underline hover:text-white ${
@@ -79,8 +70,8 @@ export default function AppShell({ title, active, band, bandClass = "", width = 
               >
                 {initials(user)}
               </span>
-              <span className="text-[.88rem] font-semibold">{fullName(user) || "Admin"}</span>
-              <button type="button" onClick={signOut} className="text-[.82rem] text-band-text underline hover:text-white">
+              <span className="text-[.88rem] font-semibold">{fullName(user) || user.email || " "}</span>
+              <button type="button" onClick={() => signOut({ redirectTo: "/login" })} className="text-[.82rem] text-band-text underline hover:text-white">
                 Sign out
               </button>
             </span>

@@ -1,28 +1,29 @@
-// Who is signed in.
-//
-// Auth is still the shared password (see /api/auth and src/middleware.js), so
-// there is no real identity yet: everyone is a generic "Admin". When Microsoft
-// sign-in ships, return the person's first and last name (and email) here and
-// the header chip, greeting and audit fields pick it up automatically.
+// Who is signed in (Microsoft sign-in, see src/auth.js).
+// Names come from the admin lists in HSE-SSOT, not from Microsoft.
 
-export const GENERIC_USER = Object.freeze({ firstName: "Admin", lastName: "", email: null });
+import { useSession } from "next-auth/react";
 
-/** Client side: the signed-in user. */
+const NOBODY = Object.freeze({ firstName: "", lastName: "", email: null });
+
+/** Session (from useSession or auth()) -> { firstName, lastName, email }. */
+export function fromSession(session) {
+  const u = session?.user;
+  if (!u) return NOBODY;
+  return { firstName: u.firstName || "", lastName: u.lastName || "", email: u.email || null };
+}
+
+/** Client side: the signed-in user. Names are empty for a moment while the session loads. */
 export function useCurrentUser() {
-  return GENERIC_USER;
+  const { data } = useSession();
+  return fromSession(data);
 }
 
-/** Server side: the signed-in user for an API request. */
-export function getRequestUser(/* req */) {
-  return GENERIC_USER;
-}
-
-/** "Jennifer Smith", or just "Admin". */
+/** "Jennifer Smith". */
 export function fullName(user) {
   return [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim();
 }
 
-/** "JS", or "A" for the generic admin. */
+/** "JS", or "?" while loading. */
 export function initials(user) {
   const f = (user?.firstName || "").trim();
   const l = (user?.lastName || "").trim();

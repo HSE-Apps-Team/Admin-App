@@ -1,7 +1,8 @@
 import { apiHandler, HttpError, requireBody } from "@/src/lib/ssot/http";
 import { withSsotDb } from "@/src/lib/ssot/db";
 import { approveChanges, editChange, listChanges, undoChange } from "@/src/lib/ssot/changes";
-import { auditName, getRequestUser } from "@/src/lib/user";
+import { auditName } from "@/src/lib/user";
+import { getRequestUser } from "@/src/lib/user.server";
 
 // GET  /api/ssot/changes?status=open|reviewed&app=&action=&days=
 // POST /api/ssot/changes { op: "approve", ids: [..] }
@@ -9,9 +10,9 @@ import { auditName, getRequestUser } from "@/src/lib/user";
 //                        { op: "undo", id }
 export default apiHandler({
   GET: (req) => withSsotDb((db) => listChanges(db, req.query || {})),
-  POST: (req) => {
+  POST: async (req, res) => {
     const body = requireBody(req);
-    const reviewer = auditName(getRequestUser(req));
+    const reviewer = auditName(await getRequestUser(req, res));
     return withSsotDb((db) => {
       switch (body.op) {
         case "approve":

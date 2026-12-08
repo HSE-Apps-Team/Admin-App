@@ -1,4 +1,5 @@
 import { Poppins } from "next/font/google";
+import { SessionProvider } from "next-auth/react";
 
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "@/styles/globals.css";
@@ -14,14 +15,16 @@ const poppins = Poppins({
 });
 
 // Each page renders its own frame (AppShell / ScheduleLayout); /login has none.
-export default function App({ Component, pageProps }) {
+export default function App({ Component, pageProps: { session, ...pageProps } }) {
   return (
-    <div className={`${poppins.variable} font-sans`}>
-      <ToastProvider>
-        <ConfirmProvider>
-          <Component {...pageProps} />
-        </ConfirmProvider>
-      </ToastProvider>
-    </div>
+    <SessionProvider session={session}>
+      <div className={`${poppins.variable} font-sans`}>
+        <ToastProvider>
+          <ConfirmProvider>
+            <Component {...pageProps} />
+          </ConfirmProvider>
+        </ToastProvider>
+      </div>
+    </SessionProvider>
   );
 }

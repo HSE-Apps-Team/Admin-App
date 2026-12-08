@@ -68,9 +68,10 @@ export default function Home() {
   const band = (
     <div className="mx-auto max-w-[1180px] px-8 pt-8">
       <h1 className="m-0 text-[2.5rem] font-bold leading-tight">
-        {hello}, {user.firstName}.
+        {hello}
+        {user.firstName ? `, ${user.firstName}` : ""}.
       </h1>
-      <p className="mb-0 mt-2 text-[1.05rem] text-band-text">Everything you manage is on this page. Use the shortcuts or just scroll.</p>
+      <p className="mb-0 mt-2 text-[1.05rem] text-band-text">Everything you manage is on this page</p>
     </div>
   );
 

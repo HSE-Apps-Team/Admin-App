@@ -2,44 +2,38 @@ import { useState } from "react";
 import { useRouter } from "next/router";
 import Head from "next/head";
 import Image from "next/image";
+import { signIn } from "next-auth/react";
 
 import hseAppsLogo from "@/public/hse-apps-logo.png";
 
-// Shared-password login. The request and cookie flow are unchanged:
-// POST /api/auth { password } sets the adminToken cookie, then we go to "/".
+// Microsoft sign-in (see src/auth.js). People who aren't on either admin list
+// are sent to hseapps.org by Auth.js, so they never come back here.
+// Auth.js redirects here with ?error=... when something else goes wrong.
+const ERRORS = {
+  AccessDenied: "We couldn't check the admin list just now. Please try again.",
+  Configuration: "Sign-in isn't set up correctly on the server. Contact the HSE Apps team.",
+};
+
+function MicrosoftLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true">
+      <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+      <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+    </svg>
+  );
+}
+
 export default function Login() {
-  const [password, setPassword] = useState("");
-  const [isChecking, setIsChecking] = useState(false);
-  const [error, setError] = useState("");
   const router = useRouter();
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const errorCode = typeof router.query.error === "string" ? router.query.error : "";
+  const error = errorCode ? ERRORS[errorCode] || "Sign-in failed. Please try again." : "";
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setIsChecking(true);
-    setError("");
-
-    try {
-      const response = await fetch("/api/auth", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ password }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        router.push("/");
-      } else {
-        setError(data.message || "Invalid password");
-      }
-    } catch (err) {
-      setError("Authentication failed. Please try again.");
-      console.error("Auth error:", err);
-    } finally {
-      setIsChecking(false);
-    }
+  const handleLogin = () => {
+    setIsRedirecting(true);
+    signIn("microsoft-entra-id", { redirectTo: "/" });
   };
 
   return (
@@ -57,7 +51,7 @@ export default function Login() {
               </span>
               <div className="flex flex-col">
                 <span className="text-[1.3rem] font-bold text-navy">HSE Admin</span>
-                <span className="text-[.85rem] text-muted">Sign in to manage HSE Apps.</span>
+                <span className="text-[.85rem] text-muted">Sign in with your school Microsoft account.</span>
               </div>
             </div>
 
@@ -71,25 +65,17 @@ export default function Login() {
               </div>
             )}
 
-            <form onSubmit={handleLogin} className="flex flex-col gap-4">
-              <label htmlFor="password" className="lbl">
-                Password
-                <input
-                  type="password"
-                  id="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="fld"
-                  autoComplete="current-password"
-                  autoFocus
-                  required
-                />
-              </label>
-
-              <button type="submit" disabled={isChecking} className="btn-primary py-3 text-[.92rem]">
-                {isChecking ? "Signing in…" : "Sign in"}
-              </button>
-            </form>
+            <button
+              type="button"
+              onClick={handleLogin}
+              disabled={isRedirecting}
+              className="btn-primary flex items-center justify-center gap-2.5 py-3 text-[.92rem]"
+            >
+              <span className="flex rounded bg-white p-[3px]">
+                <MicrosoftLogo />
+              </span>
+              {isRedirecting ? "Redirecting to Microsoft…" : "Sign in with Microsoft"}
+            </button>
           </div>
         </main>
       </div>
