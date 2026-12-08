@@ -1,5 +1,5 @@
 {
-  "id": "5b72a399-e942-4d0a-8bd9-2edf63eabcc9",
+  "id": "e8cbf7a8-29b7-42a4-bf57-8877a6383a3c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -20,14 +20,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "fName": {
-          "name": "fName",
+        "f_name": {
+          "name": "f_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "lName": {
-          "name": "lName",
+        "l_name": {
+          "name": "l_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -162,14 +162,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "fName": {
-          "name": "fName",
+        "f_name": {
+          "name": "f_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "lName": {
-          "name": "lName",
+        "l_name": {
+          "name": "l_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -348,14 +348,14 @@
           "primaryKey": true,
           "notNull": true
         },
-        "fName": {
-          "name": "fName",
+        "f_name": {
+          "name": "f_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "lName": {
-          "name": "lName",
+        "l_name": {
+          "name": "l_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true

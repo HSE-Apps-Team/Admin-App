@@ -29,7 +29,7 @@ Without `SSOT_DATABASE_URL`, the Home page shows "HSE-SSOT isn't connected yet" 
 - Migrations: `db/migrations/`. `0000_init_ssot.sql` creates every table. It has **not** been run anywhere.
 - `npm run db:generate` writes a new migration after you change the schema. It needs no database.
 - `npm run db:migrate` applies pending migrations to `SSOT_DATABASE_URL`. Run it only against the database you mean to change (try a Neon branch first).
-- Before the app can be used, add at least one admin, because the last admin can't be removed. For example: `insert into other_app_admin (id, email, "fName", "lName") values ('20001', 'you@hseapps.org', 'First', 'Last');`
+- Before the app can be used, add at least one admin, because the last admin can't be removed. For example: `insert into other_app_admin (id, email, f_name, l_name) values ('20001', 'you@hseapps.org', 'First', 'Last');`
 
 ## How to run the app
 

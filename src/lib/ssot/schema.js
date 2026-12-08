@@ -1,7 +1,7 @@
 // HSE-SSOT schema (Neon Postgres), defined with Drizzle.
 //
 // Column names follow the overhaul brief (design/HSE-Admin-Overhaul-Brief.md),
-// including the camelCase "fName" / "lName" columns, so other HSE apps that read
+// with snake_case name columns (f_name, l_name), so other HSE apps that read
 // SSOT can use the same names. The SQL migration generated from this file is in
 // db/migrations (npm run db:generate). Nothing here runs against a database by itself.
 
@@ -42,8 +42,8 @@ export const studentData = pgTable(
   "student_data",
   {
     studentId: varchar("student_id", { length: 6 }).primaryKey(),
-    fName: text("fName").notNull(),
-    lName: text("lName").notNull(),
+    fName: text("f_name").notNull(),
+    lName: text("l_name").notNull(),
     email: text("email").notNull(), // always stored lowercase
     gradYear: integer("grad_year").notNull(),
     active: boolean("active").notNull().default(true),
@@ -63,7 +63,7 @@ export const studentData = pgTable(
 
 /**
  * Changes other apps make to SSOT (applied immediately) waiting for admin review.
- * details holds old -> new values, e.g. { "fName": ["Jon", "John"] }.
+ * details holds old -> new values, e.g. { "f_name": ["Jon", "John"] } (camelCase keys like "fName" also work).
  * Rows are never deleted; reviewing sets reviewed_at, reviewed_by and review_outcome.
  */
 export const studentChanges = pgTable(
@@ -103,8 +103,8 @@ export const schoolAdminData = pgTable(
   {
     adminId: text("admin_id").primaryKey(), // entered by hand
     email: text("email").notNull(), // lowercase, must end in @hse.k12.in.us
-    fName: text("fName").notNull(),
-    lName: text("lName").notNull(),
+    fName: text("f_name").notNull(),
+    lName: text("l_name").notNull(),
   },
   (t) => [
     uniqueIndex("school_admin_data_email_key").on(t.email),
@@ -118,8 +118,8 @@ export const otherAppAdmin = pgTable(
   {
     id: text("id").primaryKey(), // entered by hand
     email: text("email").notNull(), // lowercase
-    fName: text("fName").notNull(),
-    lName: text("lName").notNull(),
+    fName: text("f_name").notNull(),
+    lName: text("l_name").notNull(),
   },
   (t) => [uniqueIndex("other_app_admin_email_key").on(t.email)]
 );

@@ -195,8 +195,8 @@ export async function applyRoster(db, body, uploadedBy) {
         .onConflictDoUpdate({
           target: studentData.studentId,
           set: {
-            fName: sql`excluded."fName"`,
-            lName: sql`excluded."lName"`,
+            fName: sql`excluded.f_name`,
+            lName: sql`excluded.l_name`,
             email: sql`excluded.email`,
             gradYear: sql`excluded.grad_year`,
             active: true,

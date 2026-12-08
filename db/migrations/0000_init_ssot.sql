@@ -1,8 +1,8 @@
 CREATE TABLE "other_app_admin" (
 	"id" text PRIMARY KEY NOT NULL,
 	"email" text NOT NULL,
-	"fName" text NOT NULL,
-	"lName" text NOT NULL
+	"f_name" text NOT NULL,
+	"l_name" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "roster_uploads" (
@@ -20,8 +20,8 @@ CREATE TABLE "roster_uploads" (
 CREATE TABLE "school_admin_data" (
 	"admin_id" text PRIMARY KEY NOT NULL,
 	"email" text NOT NULL,
-	"fName" text NOT NULL,
-	"lName" text NOT NULL,
+	"f_name" text NOT NULL,
+	"l_name" text NOT NULL,
 	CONSTRAINT "school_admin_data_email_domain" CHECK ("school_admin_data"."email" like '%@hse.k12.in.us')
 );
 --> statement-breakpoint
@@ -43,8 +43,8 @@ CREATE TABLE "student_changes" (
 --> statement-breakpoint
 CREATE TABLE "student_data" (
 	"student_id" varchar(6) PRIMARY KEY NOT NULL,
-	"fName" text NOT NULL,
-	"lName" text NOT NULL,
+	"f_name" text NOT NULL,
+	"l_name" text NOT NULL,
 	"email" text NOT NULL,
 	"grad_year" integer NOT NULL,
 	"active" boolean DEFAULT true NOT NULL,

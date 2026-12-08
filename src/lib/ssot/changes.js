@@ -11,7 +11,9 @@ const ACTIONS = ["manual_add", "reactivate", "correction"];
 // Fields an Undo may restore from details, mapped from the names other apps may use.
 const FIELD_ALIASES = {
   fName: "fName",
+  f_name: "fName",
   lName: "lName",
+  l_name: "lName",
   email: "email",
   gradYear: "gradYear",
   grad_year: "gradYear",

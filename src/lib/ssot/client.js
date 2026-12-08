@@ -54,7 +54,9 @@ export function initialsOf(fName, lName) {
 
 const FIELD_LABELS = {
   fName: "First name",
+  f_name: "First name",
   lName: "Last name",
+  l_name: "Last name",
   email: "Email",
   gradYear: "Grad year",
   grad_year: "Grad year",
