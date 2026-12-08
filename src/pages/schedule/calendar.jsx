@@ -1,146 +1,170 @@
-import React, { useState, useEffect } from 'react';
-import Head from 'next/head';
-import ReactLoading from 'react-loading';
-import CalendarImage from './Calendar/CalendarImage';
-import CalendarView from './Calendar/View';
+import React, { useEffect, useState } from "react";
+
+import ScheduleLayout from "@/src/components/layout/ScheduleLayout";
+import { LoadingState } from "@/src/components/ui/States";
+import { useToast } from "@/src/components/ui/Toast";
+import CalendarView from "@/src/components/schedule/calendar/CalendarView";
+import ImageManager from "@/src/components/schedule/calendar/ImageManager";
+import { responseMessage } from "@/src/lib/schedule/labels";
+
+// Calendar: month calendar, events, event types, Day Calculator, Break Clock and images.
+// Break Clock requests (unchanged):
+//   GET  /api/schedule/break
+//   POST /api/schedule/break  { Start_Date, End_Date, title }
+// The page also still calls GET /api/schedule/calendar on load, as before.
+
+function BreakClock({ breakName, setBreakName, startDate, setStartDate, endDate, setEndDate, onSave, saving, loadError }) {
+  return (
+    <section className="card gap-3.5 bg-navy p-6 text-white">
+      <div className="flex items-center gap-3">
+        <span className="flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-white/[.12] text-[1.15rem] text-[#FF8A9A]">
+          <i className="bi bi-hourglass-split" aria-hidden="true" />
+        </span>
+        <h2 className="m-0 text-[1.15rem] font-bold">Break Clock</h2>
+      </div>
+      {loadError && (
+        <span className="rounded-lg bg-white/10 px-3 py-2 text-[.82rem] text-[#FFC2CB]" role="alert">
+          <i className="bi bi-exclamation-octagon-fill" aria-hidden="true" /> {loadError}
+        </span>
+      )}
+      <label className="lbl text-field" htmlFor="breakName">
+        Break Name
+        <input
+          id="breakName"
+          type="text"
+          className="fld"
+          placeholder="Break Name"
+          value={breakName || ""}
+          onChange={(e) => setBreakName(e.target.value)}
+        />
+      </label>
+      <label className="lbl text-field" htmlFor="startDate">
+        Start Date
+        <input
+          id="startDate"
+          type="datetime-local"
+          className="fld"
+          value={startDate || ""}
+          onChange={(e) => setStartDate(e.target.value)}
+        />
+      </label>
+      <label className="lbl text-field" htmlFor="endDate">
+        End Date
+        <input
+          id="endDate"
+          type="datetime-local"
+          className="fld"
+          value={endDate || ""}
+          onChange={(e) => setEndDate(e.target.value)}
+        />
+      </label>
+      <button type="button" onClick={onSave} disabled={saving} className="btn-danger rounded-[10px] p-3 text-[.92rem]">
+        {saving ? "Saving…" : "Save"}
+      </button>
+    </section>
+  );
+}
 
 export default function CalendarEditor() {
-  //image uploader
-  const [image, setImage] = useState(null);
-  const [imageUrl, setImageUrl] = useState('');
-  // Date Setter 
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [breakName, setBreakName] = useState(''); // Add this line
-
-  const [loading, setLoading] = useState(true);  // State to manage loading data
-
+  const toast = useToast();
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [breakName, setBreakName] = useState("");
+  const [breakError, setBreakError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
-      setLoading(true); // Start loading
+      setLoading(true);
       try {
-        const responseCalendar = await fetch('/api/schedule/calendar', { method: 'GET' });
-        if (responseCalendar.ok) {
-          const dataCalendar = await responseCalendar.json();
-          setImageUrl(dataCalendar.calendar_img);
-        } else {
-          console.error('Failed to fetch calendar data:', await responseCalendar.json());
+        // Kept from the old page. The response (the image list) isn't used here.
+        const responseCalendar = await fetch("/api/schedule/calendar", { method: "GET" });
+        if (!responseCalendar.ok) {
+          console.error("Failed to fetch calendar data:", responseCalendar.status);
         }
 
-        const responseClock = await fetch('/api/schedule/break', { method: 'GET' });
+        const responseClock = await fetch("/api/schedule/break", { method: "GET" });
         if (responseClock.ok) {
           const dataClock = await responseClock.json();
           if (dataClock.Start_Date) {
             setStartDate(dataClock.Start_Date);
           } else {
-            console.error('Start Date is undefined or null');
+            console.error("Start Date is undefined or null");
           }
           setEndDate(dataClock.End_Date);
           setBreakName(dataClock.title);
         } else {
-          console.error('Failed to fetch break clock data:', await responseClock.json());
+          setBreakError(`Couldn't load the Break Clock. ${await responseMessage(responseClock)}`);
         }
       } catch (error) {
-        console.error('Error fetching data:', error);
+        console.error("Error fetching data:", error);
+        setBreakError("Couldn't load the Break Clock.");
       } finally {
-        setLoading(false); // Stop loading regardless of outcome
+        setLoading(false);
       }
     };
 
     fetchData();
   }, []);
 
-  if (loading) {
-    return (
-      <div className="flex w-full h-100vh items-center justify-center">
-        <ReactLoading type="spin" color="#000000" />
-      </div>
-    );
-  }
-
   const handleSubmitClock = async (e) => {
     e.preventDefault();
-  
-    // Ensure the property names exactly match those expected by the backend
     const body = JSON.stringify({
-      Start_Date: startDate, // Changed from Start_date to Start_Date
-      End_Date: endDate,     // Ensure this matches exactly with the backend expectation
-      title: breakName
+      Start_Date: startDate,
+      End_Date: endDate,
+      title: breakName,
     });
-    console.log(body);
-  
-    const response = await fetch('/api/schedule/break', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: body
-    });
-  
-    if (response.ok) {
-      alert('Break Clock updated successfully!');
-    } else {
-      const errorData = await response.json();
-      alert('Failed to update Break Clock: ' + errorData.message);
+
+    setSaving(true);
+    try {
+      const response = await fetch("/api/schedule/break", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: body,
+      });
+
+      if (response.ok) {
+        toast.success("Break Clock updated successfully!");
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        toast.error("Failed to update Break Clock: " + (errorData.message || `status ${response.status}`));
+      }
+    } catch {
+      toast.error("Failed to update Break Clock. Check your connection and try again.");
+    } finally {
+      setSaving(false);
     }
-  }
+  };
 
   return (
-    <React.StrictMode>
-    <Head>
-      <title>Calendar Editor</title>
-    </Head>
-    <div className="container mx-auto mt-4 p-4">
-      <CalendarView />
-      <div className="flex">
-        <CalendarImage/>
-        <div className="flex flex-col">
-          <h1 className="text-2xl font-semibold mb-4">Break Clock Editor</h1>
-          <input
-            id="breakName"
-            placeholder="Break Name"
-            type="text"
-            value={breakName}
-            onChange={(e) => setBreakName(e.target.value)}
-            className="p-2 border rounded-md"
-          />
-          <div className="flex mb-4">
-            <div className="flex flex-col mr-4">
-              <label htmlFor="startDate" className="block text-sm font-medium text-gray-700 mb-1">
-                Start Date
-              </label>
-              <input
-                id="startDate"
-                type="datetime-local"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="p-2 border rounded-md"
-              />
-            </div>
-            <div className="flex flex-col">
-              <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 mb-1">
-                End Date
-              </label>
-              <input
-                id="endDate"
-                type="datetime-local"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="p-2 border rounded-md"
-              />
-            </div>
-          </div>
-          <button
-            onClick={handleSubmitClock}
-            className="py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-md self-end"
-          >
-            Save
-          </button>
-         
+    <ScheduleLayout tab="calendar" title="Calendar">
+      {loading ? (
+        <div className="card">
+          <LoadingState label="Loading the calendar…" />
         </div>
-      </div>
-    </div>
-  </React.StrictMode>
+      ) : (
+        <>
+          <CalendarView
+            breakClock={
+              <BreakClock
+                breakName={breakName}
+                setBreakName={setBreakName}
+                startDate={startDate}
+                setStartDate={setStartDate}
+                endDate={endDate}
+                setEndDate={setEndDate}
+                onSave={handleSubmitClock}
+                saving={saving}
+                loadError={breakError}
+              />
+            }
+          />
+          <ImageManager />
+        </>
+      )}
+    </ScheduleLayout>
   );
 }
