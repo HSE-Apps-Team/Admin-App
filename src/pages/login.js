@@ -3,6 +3,10 @@ import { useRouter } from "next/router";
 import Head from "next/head";
 import Image from "next/image";
 
+import hseAppsLogo from "@/public/hse-apps-logo.png";
+
+// Shared-password login. The request and cookie flow are unchanged:
+// POST /api/auth { password } sets the adminToken cookie, then we go to "/".
 export default function Login() {
   const [password, setPassword] = useState("");
   const [isChecking, setIsChecking] = useState(false);
@@ -13,20 +17,20 @@ export default function Login() {
     e.preventDefault();
     setIsChecking(true);
     setError("");
-    
+
     try {
-      const response = await fetch('/api/auth', {
-        method: 'POST',
+      const response = await fetch("/api/auth", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({ password }),
       });
-      
+
       const data = await response.json();
-      
+
       if (response.ok) {
-        router.push('/');
+        router.push("/");
       } else {
         setError(data.message || "Invalid password");
       }
@@ -41,43 +45,53 @@ export default function Login() {
   return (
     <>
       <Head>
-        <title>Login - Admin Panel</title>
+        <title>Sign in · HSE Admin</title>
       </Head>
-      {/* <h3 style={{ backgroundColor: "#FFCCCC" }}>This is the login for the HSE Admin App. Recently, due to security concerns, the password has changed. If you need the new password, or are experiencing an error, email <a href="mailto:patchjoh000@hsestudents.org">patchjoh000@hsestudents.org</a> or <a href="mailto:jalano@hse.k12.in.us">jalano@hse.k12.in.us</a>. This change was made in a quick security fix, so if there are any bugs, please report them.</h3> */}
-      <div className="min-h-screen flex items-center justify-center bg-gray-100">
-        <div className="bg-white p-8 rounded-lg shadow-md w-96">
-          <h1 className="text-2xl font-bold text-center mb-6">Admin Login</h1>
-          
-          {error && (
-            <div className="bg-red-100 text-red-600 p-3 rounded-md mb-4">
-              {error}
+      <div className="flex min-h-screen flex-col bg-page">
+        <div className="h-[38vh] min-h-[220px] border-b-8 border-real-red bg-royal" />
+        <main className="-mt-[22vh] flex flex-1 justify-center px-4 pb-16">
+          <div className="flex h-fit w-full max-w-[400px] flex-col gap-6 rounded-card bg-white p-8 shadow-tile-strong">
+            <div className="flex items-center gap-3">
+              <span className="flex rounded-[10px] bg-tint p-[5px]">
+                <Image src={hseAppsLogo} alt="HSE Apps logo" width={40} height={40} className="h-10 w-10 object-contain" priority unoptimized />
+              </span>
+              <div className="flex flex-col">
+                <span className="text-[1.3rem] font-bold text-navy">HSE Admin</span>
+                <span className="text-[.85rem] text-muted">Sign in to manage HSE Apps.</span>
+              </div>
             </div>
-          )}
-          
-          <form onSubmit={handleLogin}>
-            <div className="mb-4">
-              <label htmlFor="password" className="block text-gray-700 mb-2">
+
+            {error && (
+              <div
+                className="flex items-center gap-2 rounded-xl border border-red-line bg-red-wash px-4 py-3 text-[.88rem] text-red-dark"
+                role="alert"
+              >
+                <i className="bi bi-exclamation-octagon-fill" aria-hidden="true" />
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} className="flex flex-col gap-4">
+              <label htmlFor="password" className="lbl">
                 Password
+                <input
+                  type="password"
+                  id="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="fld"
+                  autoComplete="current-password"
+                  autoFocus
+                  required
+                />
               </label>
-              <input
-                type="password"
-                id="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-gray-100 border border-gray-300 rounded-lg py-2 px-3"
-                required
-              />
-            </div>
-            
-            <button
-              type="submit"
-              disabled={isChecking}
-              className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-500 disabled:bg-blue-300"
-            >
-              {isChecking ? "Logging in..." : "Log In"}
-            </button>
-          </form>
-        </div>
+
+              <button type="submit" disabled={isChecking} className="btn-primary py-3 text-[.92rem]">
+                {isChecking ? "Signing in…" : "Sign in"}
+              </button>
+            </form>
+          </div>
+        </main>
       </div>
     </>
   );

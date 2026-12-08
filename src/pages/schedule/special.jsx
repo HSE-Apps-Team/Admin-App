@@ -1,43 +1,84 @@
-import React, { useEffect, useState } from "react";
-import Head from "next/head";
+import React, { useCallback, useEffect, useState } from "react";
 
-import ReactLoading from "react-loading";
+import ScheduleLayout from "@/src/components/layout/ScheduleLayout";
+import { EmptyState, ErrorState, LoadingState } from "@/src/components/ui/States";
+import { useToast } from "@/src/components/ui/Toast";
+import { useConfirm } from "@/src/components/ui/Confirm";
+import { responseMessage } from "@/src/lib/schedule/labels";
+
+// Special Schedules: custom schedules for assemblies, delays and so on.
+//   Load:   GET    /api/schedule/special
+//   Create: POST   /api/schedule/special  body = the whole schedule (no _id)
+//   Update: PATCH  /api/schedule/special  body = the whole schedule
+//   Delete: DELETE /api/schedule/special  body = { _id }
+//
+// The edit handlers below are carried over from the old page unchanged, including
+// how they update state, so the saved documents keep exactly the same shape.
+
+const BLANK_SCHEDULE = () => ({
+  Name: "Schedule Name",
+  SpecialType: "Special Type",
+  data: [],
+});
+
+function TimeInputs({ start, end, label, onChange }) {
+  return (
+    <>
+      <input
+        type="text"
+        className="fld"
+        id="startTime"
+        value={start ?? ""}
+        aria-label={`${label} start time`}
+        onChange={onChange}
+      />
+      <input
+        type="text"
+        className="fld"
+        id="endTime"
+        value={end ?? ""}
+        aria-label={`${label} end time`}
+        onChange={onChange}
+      />
+    </>
+  );
+}
 
 export default function SpecialSchedules() {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [schedules, setSchedules] = useState(null);
-  const [selectedSchedule, setSelectedSchedule] = useState({
-    Name: "Schedule Name",
-    SpecialType: "Special Type",
-    data: [],
-  });
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [selectedSchedule, setSelectedSchedule] = useState(BLANK_SCHEDULE());
   // const lunchTypes = ["A", "B", "C", "D"]; // commented out for 4 to 3 lunch switch
   const lunchTypes = ["B", "C", "D"];
 
-  useEffect(() => {
-    fetch("/api/schedule/special").then((res) => {
-      res.json().then((data) => {
-        setSchedules(data);
-      });
-    });
+  const load = useCallback(() => {
+    setLoadError("");
+    setSchedules(null);
+    fetch("/api/schedule/special")
+      .then((res) => {
+        if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
+        return res.json();
+      })
+      .then((data) => setSchedules(data))
+      .catch((err) => setLoadError(`Couldn't load special schedules. ${err.message}`));
   }, []);
 
-  /**
-   * Adds a new period to the selected schedule.
-   */
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  /** Adds a new period to the selected schedule. */
   const handleAddPeriod = () => {
     setSelectedSchedule((prev) => ({
       ...prev,
-      data: [
-        ...prev.data,
-        { periodName: "Period Name", startTime: "8:30 AM", endTime: "1:30 PM" },
-      ],
+      data: [...prev.data, { periodName: "Period Name", startTime: "8:30 AM", endTime: "1:30 PM" }],
     }));
   };
 
-  /**
-   * Updates the title of the selected schedule when the input field is changed.
-   * @param {Event} e - The change event triggered by the form input.
-   */
+  /** Updates Name or SpecialType (the input id is the field name). */
   const handleTitleChange = (e) => {
     setSelectedSchedule((prev) => ({
       ...prev,
@@ -46,10 +87,8 @@ export default function SpecialSchedules() {
   };
 
   /**
-   * Updates the period data in the selected schedule state when an input field is changed.
-   * Handles lunch periods and passing periods separately.
-   * @param {Event} e - The change event triggered by the form input.
-   * @param {number} index - The index of the period in the selected schedule data.
+   * Updates a period field. Handles the lunch and passing checkboxes separately.
+   * Carried over unchanged from the old page (see the parity checklist).
    */
   const handlePeriodChange = (e, index) => {
     if (e.target.id == "isLunchPeriod") {
@@ -85,34 +124,26 @@ export default function SpecialSchedules() {
       });
       return;
     }
+    // Note: e.target is captured here, matching the old code.
+    const { id, value } = e.target;
     setSelectedSchedule((prev) => {
       const newSchedule = { ...prev };
-      newSchedule.data[index][e.target.id] = e.target.value;
+      newSchedule.data[index][id] = value;
       return newSchedule;
     });
   };
 
-  /**
-   * Updates the lunch period data in the selected schedule state when an input field is changed.
-   * @param {Event} e - The change event triggered by the form input.
-   * @param {number} index - The index of the lunch period in the selected schedule data.
-   * @param {string} lunchType - The type of lunch period (e.g., "A", "B").
-   */
+  /** Updates one lunch's startTime / endTime. */
   const handleLunchChange = (e, index, lunchType) => {
+    const { id, value } = e.target;
     setSelectedSchedule((prev) => {
       const newSchedule = { ...prev };
-      newSchedule.data[index].lunchPeriods[lunchType][e.target.id] =
-        e.target.value;
+      newSchedule.data[index].lunchPeriods[lunchType][id] = value;
       return newSchedule;
     });
   };
 
-  /**
-   * Toggles/updates the bag pickup sub-block nested under the D lunch period.
-   * Only relevant for the D lunch type, so it is only shown to D lunch viewers downstream.
-   * @param {Event} e - The change event triggered by the form input.
-   * @param {number} index - The index of the period in the selected schedule data.
-   */
+  /** Turns the D lunch bag pickup on (with default times) or off. */
   const handleBagPickupToggle = (index, checked) => {
     setSelectedSchedule((prev) => {
       const newSchedule = { ...prev };
@@ -129,20 +160,15 @@ export default function SpecialSchedules() {
   };
 
   const handleBagPickupChange = (e, index) => {
+    const { id, value } = e.target;
     setSelectedSchedule((prev) => {
       const newSchedule = { ...prev };
-      newSchedule.data[index].lunchPeriods.D.bagPickup[e.target.id] =
-        e.target.value;
+      newSchedule.data[index].lunchPeriods.D.bagPickup[id] = value;
       return newSchedule;
     });
   };
 
-  /**
-   * Toggles/updates the bag drop off sub-block nested under the B lunch period.
-   * Only relevant for the B lunch type, so it is only shown to B lunch viewers downstream.
-   * @param {number} index - The index of the period in the selected schedule data.
-   * @param {boolean} checked - Whether the bag drop off checkbox is checked.
-   */
+  /** Turns the B lunch bag drop off on (with default times) or off. */
   const handleBagDropOffToggle = (index, checked) => {
     setSelectedSchedule((prev) => {
       const newSchedule = { ...prev };
@@ -159,18 +185,15 @@ export default function SpecialSchedules() {
   };
 
   const handleBagDropOffChange = (e, index) => {
+    const { id, value } = e.target;
     setSelectedSchedule((prev) => {
       const newSchedule = { ...prev };
-      newSchedule.data[index].lunchPeriods.B.bagDropOff[e.target.id] =
-        e.target.value;
+      newSchedule.data[index].lunchPeriods.B.bagDropOff[id] = value;
       return newSchedule;
     });
   };
 
-  /**
-   * Adds a new lunch type to the specified period in the selected schedule.
-   * @param {number} index - The index of the period in the selected schedule data.
-   */
+  /** Adds the next lunch (B, then C, then D) to a lunch period. */
   const handleAddLunchType = (index) => {
     setSelectedSchedule((prev) => ({
       ...prev,
@@ -191,36 +214,34 @@ export default function SpecialSchedules() {
     }));
   };
 
-  /**
-   * Saves the selected schedule by sending a POST or PATCH request to the backend.
-   * Alerts the user if the schedule has been saved successfully.
-   */
+  /** PATCH an existing schedule, or POST a new one. */
   const handleSave = () => {
-    if (
-      schedules.map((schedule) => schedule._id).includes(selectedSchedule._id)
-    ) {
+    if (schedules.map((schedule) => schedule._id).includes(selectedSchedule._id)) {
+      setSaving(true);
       fetch("/api/schedule/special", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(selectedSchedule),
-      }).then((res) => {
-        if (res.status == 200) {
-          alert("Schedule Successfully Saved!");
-        }
-      });
+      })
+        .then(async (res) => {
+          if (res.status == 200) {
+            toast.success("Schedule Successfully Saved!");
+          } else {
+            toast.error(`Couldn't save the schedule. ${await responseMessage(res)}`);
+          }
+        })
+        .catch(() => toast.error("Couldn't save the schedule. Check your connection and try again."))
+        .finally(() => setSaving(false));
 
       setSchedules((prev) => {
         const newSchedules = [...prev];
-        newSchedules[
-          newSchedules.findIndex(
-            (schedule) => schedule._id == selectedSchedule._id
-          )
-        ] = selectedSchedule;
+        newSchedules[newSchedules.findIndex((schedule) => schedule._id == selectedSchedule._id)] = selectedSchedule;
         return newSchedules;
       });
     } else {
+      setSaving(true);
       fetch("/api/schedule/special", {
         method: "POST",
         headers: {
@@ -231,341 +252,306 @@ export default function SpecialSchedules() {
         .then((res) => res.json())
         .then((data) => {
           if (data._id) {
-            alert("Schedule Successfully Saved!");
-            setSchedules((prev) => [
-              ...prev,
-              { ...selectedSchedule, _id: data._id },
-            ]);
+            toast.success("Schedule Successfully Saved!");
+            setSchedules((prev) => [...prev, { ...selectedSchedule, _id: data._id }]);
+            // Same as the old page: the editor keeps the unsaved copy (no _id), so a
+            // second Save here POSTs again. Reported as a suspected bug, not changed.
+          } else {
+            toast.error(`Couldn't save the schedule. ${data?.message || ""}`.trim());
           }
-        });
+        })
+        .catch(() => toast.error("Couldn't save the schedule. Check your connection and try again."))
+        .finally(() => setSaving(false));
     }
   };
 
-  /**
-   * Switches the selected schedule to a different schedule or creates a new schedule.
-   * @param {string} id - The _id of the schedule to switch to, or null to create a new schedule.
-   */
+  /** Switch to a schedule from the list, or to a blank new one (id = null). */
   const handleSwitchSelected = (id) => {
     if (!id) {
-      return setSelectedSchedule({
-        Name: "Schedule Name",
-        SpecialType: "Special Type",
-        data: [],
-      });
+      return setSelectedSchedule(BLANK_SCHEDULE());
     }
     setSelectedSchedule(schedules.find((schedule) => schedule._id == id));
   };
 
-  /**
-   * Deletes the selected schedule by sending a DELETE request to the backend.
-   * @param {string} id - The _id of the schedule to delete.
-   */
-  const handleDelete = (id) => {
-    fetch("/api/schedule/special", {
-      method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ _id: id }),
+  /** DELETE /api/schedule/special { _id }, after a confirmation. */
+  const handleDelete = async (id) => {
+    const schedule = schedules.find((s) => s._id == id);
+    const ok = await confirm({
+      title: "Delete this special schedule?",
+      message: (
+        <>
+          <b>{schedule?.Name}</b> will be removed from the Schedule App. Calendar events that use it will no longer
+          have a special schedule. This can&apos;t be undone.
+        </>
+      ),
+      confirmLabel: "Delete schedule",
+      danger: true,
     });
-    setSchedules((prev) => {
-      const newSchedules = [...prev];
-      newSchedules.splice(
-        newSchedules.findIndex((schedule) => schedule._id == id),
-        1
-      );
-      return newSchedules;
-    });
+    if (!ok) return;
+
+    try {
+      const res = await fetch("/api/schedule/special", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ _id: id }),
+      });
+      if (!res.ok) {
+        toast.error(`Couldn't delete the schedule. ${await responseMessage(res)}`);
+        return;
+      }
+      setSchedules((prev) => {
+        const newSchedules = [...prev];
+        newSchedules.splice(
+          newSchedules.findIndex((schedule) => schedule._id == id),
+          1
+        );
+        return newSchedules;
+      });
+      setSelectedSchedule(BLANK_SCHEDULE());
+      toast.success("Schedule deleted.");
+    } catch {
+      toast.error("Couldn't delete the schedule. Check your connection and try again.");
+    }
   };
 
-  if (!schedules) {
-    return (
-      <div className="flex w-full h-100vh items-center justify-center">
-        <ReactLoading type="spin" color="#101010" />
-      </div>
-    );
-  }
+  const isNew = !selectedSchedule._id;
+
   return (
-    <React.StrictMode>
-      <Head>
-        <title>Special Schedules</title>
-      </Head>
-      <div className="flex flex-nowrap mb-8 w-full">
-        <div className="flex w-fit justify-center px-5">
-          <div>
-            <h1 className="text-lg font-semibold mb-2">Special Schedules</h1>
-            <div
-              onClick={() => {
-                handleSwitchSelected(null);
-              }}
-              className={`flex gap-x-2 items-center py-2 px-5 bg-gray-100 hover:cursor-pointer hover:bg-gray-200 rounded-lg mb-3 ${
-                !selectedSchedule._id && "bg-gray-300"
-              }`}
+    <ScheduleLayout tab="special" title="Special Schedules">
+      {loadError ? (
+        <ErrorState message={loadError} onRetry={load} />
+      ) : (
+        <div className="flex flex-wrap items-start gap-6">
+          {/* Schedule list */}
+          <aside className="card flex-[1_1_300px] gap-1.5 p-4">
+            <div className="flex items-center justify-between px-1.5 pb-2.5 pt-1">
+              <h2 className="m-0 text-[1.15rem] font-bold text-navy">Special schedules</h2>
+              <span className="text-[.8rem] text-muted">{schedules ? schedules.length : ""}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSwitchSelected(null)}
+              className="btn-danger mb-1.5 py-[11px] text-[.9rem]"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={1.5}
-                stroke="currentColor"
-                className="w-6 h-6"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 4.5v15m7.5-7.5h-15"
-                />
-              </svg>
-
-              <h1 className="text-lg font-light">New Schedule</h1>
-            </div>
-            {schedules.map((schedule) => (
-              <div
-                key={schedule._id}
-                onClick={() => {
-                  handleSwitchSelected(schedule._id);
-                }}
-                className={`py-2 px-5 bg-gray-100 hover:cursor-pointer hover:bg-gray-200 rounded-lg mb-3 ${
-                  schedule._id == selectedSchedule._id && "bg-gray-300"
-                }`}
-              >
-                <div className="flex gap-x-3 items-center justify-between">
-                  <h1 className="text-lg font-light">{schedule.Name}</h1>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    strokeWidth={1.5}
-                    stroke="currentColor"
-                    className="w-5 h-5 text-red-600 cursor-pointer hover:text-red-800"
-                    onClick={() => {
-                      handleDelete(schedule._id);
-                    }}
+              <i className="bi bi-plus-lg" aria-hidden="true" /> New schedule
+            </button>
+            {!schedules ? (
+              <LoadingState label="Loading schedules…" />
+            ) : schedules.length === 0 ? (
+              <EmptyState icon="bi-stars" title="No special schedules yet" message="Use New schedule to make one." />
+            ) : (
+              schedules.map((schedule) => {
+                const active = schedule._id == selectedSchedule._id;
+                return (
+                  <button
+                    type="button"
+                    key={schedule._id}
+                    onClick={() => handleSwitchSelected(schedule._id)}
+                    aria-current={active ? "true" : undefined}
+                    className={`flex flex-col gap-0.5 rounded-[10px] px-3.5 py-3 text-left text-ink ${
+                      active ? "bg-tint" : "bg-white hover:bg-soft"
+                    }`}
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"
-                    />
-                  </svg>
-                </div>
-                <p className="text-sm w-fit">{schedule.SpecialType}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="w-full mr-5">
-          <h1 className="text-lg font-semibold mb-2">Schedule Editor</h1>
-          <div className="w-full flex flex-col items-center">
-            <div className="flex gap-x-2 items-center mb-2">
-              <input
-                id="Name"
-                className="font-semibold text-xl text-center w-[15rem] border-slate-500 border-2 rounded-lg p-1"
-                value={selectedSchedule.Name}
-                onChange={(e) => handleTitleChange(e)}
-              />
-              <h1>-</h1>
-              <input
-                id="SpecialType"
-                className="font-semibold text-xl text-center w-[10rem] border-slate-500 border-2 rounded-lg p-1"
-                value={selectedSchedule.SpecialType}
-                onChange={(e) => handleTitleChange(e)}
-              />
+                    <b className={`text-[.92rem] ${active ? "text-royal" : "text-ink"}`}>{schedule.Name}</b>
+                    <span className="text-[.78rem] text-muted">
+                      {schedule.SpecialType} · {schedule.data?.length || 0} periods
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </aside>
+
+          {/* Editor */}
+          <section className="card min-w-0 flex-[999_1_640px] gap-[18px] p-6">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="lbl flex-[2_1_220px]">
+                Schedule name
+                <input
+                  id="Name"
+                  className="fld text-[1.05rem] font-semibold"
+                  value={selectedSchedule.Name}
+                  onChange={(e) => handleTitleChange(e)}
+                />
+              </label>
+              <label className="lbl flex-[1_1_160px]">
+                Special type
+                <input
+                  id="SpecialType"
+                  className="fld"
+                  value={selectedSchedule.SpecialType}
+                  onChange={(e) => handleTitleChange(e)}
+                />
+              </label>
+              {!isNew && (
+                <button
+                  type="button"
+                  className="btn border border-red-line bg-red-wash px-3.5 py-2.5 text-red-dark hover:bg-red-tint"
+                  onClick={() => handleDelete(selectedSchedule._id)}
+                >
+                  <i className="bi bi-trash3" aria-hidden="true" /> Delete schedule
+                </button>
+              )}
             </div>
 
-            {selectedSchedule.data.map((period, periodIndex) => (
+            {selectedSchedule.data.length > 0 ? (
               <>
-                <input
-                  className="text-lg text-blue-600 mb-1 border-slate-500 border-2 rounded-lg p-1 mt-5"
-                  value={period.periodName}
-                  id="periodName"
-                  onChange={(e) => handlePeriodChange(e, periodIndex)}
-                />
-                <div className="flex items-center justify-between gap-x-3 mb-1">
-                  <input
-                    type="text"
-                    className="w-[5rem] border-slate-500 border-2 rounded-lg p-1"
-                    value={period.startTime}
-                    id="startTime"
-                    onChange={(e) => handlePeriodChange(e, periodIndex)}
-                  />
-                  <h1>-</h1>
-                  <input
-                    type="text"
-                    className="w-[5rem] border-slate-500 border-2 rounded-lg p-1"
-                    value={period.endTime}
-                    id="endTime"
-                    onChange={(e) => handlePeriodChange(e, periodIndex)}
-                  />
+                <div className="grid grid-cols-[minmax(0,1.4fr)_110px_110px_minmax(0,1.3fr)] gap-2.5 px-1 text-[.74rem] font-bold text-muted">
+                  <span>PERIOD</span>
+                  <span>STARTS</span>
+                  <span>ENDS</span>
+                  <span>TYPE</span>
                 </div>
-                <div className="flex gap-x-5">
-                  <label className="hover:cursor-pointer">
-                    <input
-                      disabled={period.lunchPeriods}
-                      value={period.isPassing}
-                      type="checkbox"
-                      id="isPassing"
-                      onChange={(e) => handlePeriodChange(e, periodIndex)}
-                    />
-                    {"  "}
-                    Passing Period
-                  </label>
-                  <label className="hover:cursor-pointer">
-                    <input
-                      disabled={period.isPassing}
-                      value={period.lunchPeriods}
-                      type="checkbox"
-                      id="isLunchPeriod"
-                      onChange={(e) => handlePeriodChange(e, periodIndex)}
-                    />
-                    {"  "}
-                    Lunch Period
-                  </label>
-                </div>
-                {period.lunchPeriods &&
-                  Object.keys(period.lunchPeriods).map((lunchType) => (
-                    <div key={lunchType} className="ml-5">
-                      <h1 className="text-lg text-blue-400 mt-2">
-                        {lunchType} Lunch
-                      </h1>
-                      <div className="flex items-center justify-between gap-x-3">
+                <div className="-mt-2.5 flex flex-col gap-2">
+                  {selectedSchedule.data.map((period, periodIndex) => (
+                    <div
+                      key={periodIndex}
+                      className={`flex flex-col gap-2 rounded-xl p-2.5 ${period.isPassing ? "bg-[#FBFBFC]" : "bg-soft"}`}
+                    >
+                      <div className="grid grid-cols-[minmax(0,1.4fr)_110px_110px_minmax(0,1.3fr)] items-center gap-2.5">
                         <input
-                          type="text"
-                          className="w-[5rem] border-slate-500 border-2 rounded-lg p-1"
-                          id="startTime"
-                          value={period.lunchPeriods[lunchType].startTime}
-                          onChange={(e) =>
-                            handleLunchChange(e, periodIndex, lunchType)
-                          }
+                          className="fld"
+                          value={period.periodName}
+                          id="periodName"
+                          aria-label="Period name"
+                          onChange={(e) => handlePeriodChange(e, periodIndex)}
                         />
-                        <h1>-</h1>
-                        <input
-                          type="text"
-                          className="w-[5rem] border-slate-500 border-2 rounded-lg p-1"
-                          id="endTime"
-                          value={period.lunchPeriods[lunchType].endTime}
-                          onChange={(e) =>
-                            handleLunchChange(e, periodIndex, lunchType)
-                          }
+                        <TimeInputs
+                          label={period.periodName}
+                          start={period.startTime}
+                          end={period.endTime}
+                          onChange={(e) => handlePeriodChange(e, periodIndex)}
                         />
-                      </div>
-                      {lunchType === "B" && (
-                        <div className="mt-2">
-                          <label className="hover:cursor-pointer">
+                        <div className="flex flex-wrap gap-3">
+                          <label className={`tg ${period.lunchPeriods ? "cursor-not-allowed opacity-40" : ""}`}>
                             <input
+                              disabled={!!period.lunchPeriods}
+                              checked={!!period.isPassing}
                               type="checkbox"
-                              checked={!!period.lunchPeriods.B.bagDropOff}
-                              onChange={(e) =>
-                                handleBagDropOffToggle(
-                                  periodIndex,
-                                  e.target.checked
-                                )
-                              }
+                              id="isPassing"
+                              onChange={(e) => handlePeriodChange(e, periodIndex)}
                             />
-                            {"  "}
-                            Bag Drop Off (B Lunch only)
+                            Passing period
                           </label>
-                          {period.lunchPeriods.B.bagDropOff && (
-                            <div className="flex items-center justify-between gap-x-3 mt-1">
-                              <input
-                                type="text"
-                                className="w-[5rem] border-slate-500 border-2 rounded-lg p-1"
-                                id="startTime"
-                                value={period.lunchPeriods.B.bagDropOff.startTime}
-                                onChange={(e) =>
-                                  handleBagDropOffChange(e, periodIndex)
-                                }
-                              />
-                              <h1>-</h1>
-                              <input
-                                type="text"
-                                className="w-[5rem] border-slate-500 border-2 rounded-lg p-1"
-                                id="endTime"
-                                value={period.lunchPeriods.B.bagDropOff.endTime}
-                                onChange={(e) =>
-                                  handleBagDropOffChange(e, periodIndex)
-                                }
-                              />
-                            </div>
-                          )}
+                          <label className={`tg ${period.isPassing ? "cursor-not-allowed opacity-40" : ""}`}>
+                            <input
+                              disabled={!!period.isPassing}
+                              // Old page set value={period.lunchPeriods}; the handler stores e.target.value
+                              // as isLunchPeriod, so keep it identical.
+                              value={period.lunchPeriods}
+                              checked={!!period.lunchPeriods}
+                              type="checkbox"
+                              id="isLunchPeriod"
+                              onChange={(e) => handlePeriodChange(e, periodIndex)}
+                            />
+                            Lunch period
+                          </label>
                         </div>
-                      )}
-                      {lunchType === "D" && (
-                        <div className="mt-2">
-                          <label className="hover:cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={!!period.lunchPeriods.D.bagPickup}
-                              onChange={(e) =>
-                                handleBagPickupToggle(
-                                  periodIndex,
-                                  e.target.checked
-                                )
-                              }
-                            />
-                            {"  "}
-                            Bag Pickup (D Lunch only)
-                          </label>
-                          {period.lunchPeriods.D.bagPickup && (
-                            <div className="flex items-center justify-between gap-x-3 mt-1">
-                              <input
-                                type="text"
-                                className="w-[5rem] border-slate-500 border-2 rounded-lg p-1"
-                                id="startTime"
-                                value={period.lunchPeriods.D.bagPickup.startTime}
-                                onChange={(e) =>
-                                  handleBagPickupChange(e, periodIndex)
-                                }
-                              />
-                              <h1>-</h1>
-                              <input
-                                type="text"
-                                className="w-[5rem] border-slate-500 border-2 rounded-lg p-1"
-                                id="endTime"
-                                value={period.lunchPeriods.D.bagPickup.endTime}
-                                onChange={(e) =>
-                                  handleBagPickupChange(e, periodIndex)
-                                }
-                              />
-                            </div>
+                      </div>
+
+                      {period.lunchPeriods && (
+                        <div className="ml-5 flex flex-col gap-2.5 rounded-[10px] border border-line bg-white p-3">
+                          {Object.keys(period.lunchPeriods).map((lunchType) => {
+                            const lunch = period.lunchPeriods[lunchType];
+                            const bag =
+                              lunchType === "B"
+                                ? { on: !!lunch.bagDropOff, data: lunch.bagDropOff, label: "Bag Drop off", short: "Drop off" }
+                                : lunchType === "D"
+                                ? { on: !!lunch.bagPickup, data: lunch.bagPickup, label: "Bag Pickup", short: "Pickup" }
+                                : null;
+                            return (
+                              <div key={lunchType} className="flex flex-col gap-1.5">
+                                <div className="grid grid-cols-[90px_110px_110px_minmax(0,1fr)] items-center gap-2.5">
+                                  <b className="text-[.86rem] text-royal">{lunchType} Lunch</b>
+                                  <TimeInputs
+                                    label={`${lunchType} Lunch`}
+                                    start={lunch.startTime}
+                                    end={lunch.endTime}
+                                    onChange={(e) => handleLunchChange(e, periodIndex, lunchType)}
+                                  />
+                                  {bag && (
+                                    <label className="tg">
+                                      <input
+                                        type="checkbox"
+                                        checked={bag.on}
+                                        onChange={(e) =>
+                                          lunchType === "B"
+                                            ? handleBagDropOffToggle(periodIndex, e.target.checked)
+                                            : handleBagPickupToggle(periodIndex, e.target.checked)
+                                        }
+                                      />
+                                      {bag.label}
+                                    </label>
+                                  )}
+                                </div>
+                                {bag?.on && (
+                                  <div className="grid grid-cols-[90px_110px_110px_minmax(0,1fr)] items-center gap-2.5 pl-4">
+                                    <span className="text-[.8rem] font-semibold text-amber">
+                                      <i className="bi bi-bag" aria-hidden="true" /> {bag.short}
+                                    </span>
+                                    <TimeInputs
+                                      label={`${lunchType} Lunch ${bag.label}`}
+                                      start={bag.data.startTime}
+                                      end={bag.data.endTime}
+                                      onChange={(e) =>
+                                        lunchType === "B"
+                                          ? handleBagDropOffChange(e, periodIndex)
+                                          : handleBagPickupChange(e, periodIndex)
+                                      }
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                          {Object.keys(period.lunchPeriods).length < lunchTypes.length && (
+                            <button
+                              type="button"
+                              onClick={() => handleAddLunchType(periodIndex)}
+                              className="btn-secondary self-start px-3 py-1.5 text-[.8rem]"
+                            >
+                              <i className="bi bi-plus-lg" aria-hidden="true" /> Add{" "}
+                              {lunchTypes[Object.keys(period.lunchPeriods).length]} lunch
+                            </button>
                           )}
                         </div>
                       )}
                     </div>
                   ))}
-                <button
-                  onClick={() => {
-                    handleAddLunchType(periodIndex);
-                  }}
-                  disabled={
-                    period.lunchPeriods &&
-                    Object.keys(period.lunchPeriods).length == lunchTypes.length
-                  }
-                  className={`bg-blue-600 hover:bg-blue-500 py-2 px-3 rounded-lg text-white mt-3 disabled:bg-blue-300 ${
-                    !period.lunchPeriods && "hidden"
-                  }`}
-                >
-                  Add Lunch Type
-                </button>
+                </div>
               </>
-            ))}
+            ) : (
+              <EmptyState icon="bi-list-ol" title="No periods yet" message="Use Add period to build this schedule." />
+            )}
+
             <button
+              type="button"
               onClick={handleAddPeriod}
-              className="bg-blue-600 hover:bg-blue-500 py-2 px-3 rounded-lg text-white mt-7"
+              className="rounded-xl border-2 border-dashed border-drop-line bg-drop-bg p-3 text-[.9rem] font-semibold text-royal hover:bg-tint"
             >
-              Add Period
+              <i className="bi bi-plus-lg" aria-hidden="true" /> Add period
             </button>
-          </div>
+
+            <div className="flex flex-wrap items-center gap-3 border-t border-divider pt-4">
+              <span className="flex-grow text-[.85rem] text-muted">
+                {isNew
+                  ? "This is a new schedule. Saving adds it to the Schedule App."
+                  : "Saving updates this schedule in the Schedule App right away."}
+              </span>
+              <button
+                type="button"
+                className="btn-primary px-6 py-[11px] text-[.9rem]"
+                onClick={handleSave}
+                disabled={!schedules || saving}
+              >
+                {saving ? "Saving…" : "Save schedule"}
+              </button>
+            </div>
+          </section>
         </div>
-        <div className="fixed right-8 bottom-8">
-          <button
-            className="py-2 px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-lg"
-            onClick={handleSave}
-          >
-            Save
-          </button>
-        </div>
-      </div>
-    </React.StrictMode>
+      )}
+    </ScheduleLayout>
   );
 }

@@ -1,69 +1,109 @@
-import React, { useEffect, useState } from "react";
-import Head from "next/head";
+import React, { useCallback, useEffect, useState } from "react";
 
-import ReactLoading from "react-loading";
+import ScheduleLayout from "@/src/components/layout/ScheduleLayout";
+import SectionHeader from "@/src/components/ui/SectionHeader";
+import { ListState } from "@/src/components/ui/States";
+import { useToast } from "@/src/components/ui/Toast";
+import { useConfirm } from "@/src/components/ui/Confirm";
+import { responseMessage } from "@/src/lib/schedule/labels";
+
+// Announcements shown to students in the Schedule App.
+//   Load:   GET    /api/schedule/announcements
+//   Create: POST   /api/schedule/announcements   { Date, Title, Content }
+//   Delete: DELETE /api/schedule/announcements/  { id }
+
+// Stored Date is "M/D/YYYY" (en-US, UTC). Split it for the date badge.
+function dateBadge(stored) {
+  const d = new Date(stored);
+  if (!stored || Number.isNaN(d.getTime())) return { mon: "", day: stored || "" };
+  return {
+    mon: d.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
+    day: String(d.getDate()),
+  };
+}
 
 export default function AnnouncementPage() {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [announcements, setAnnouncements] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [form, setForm] = useState({ date: "", title: "", content: "" });
 
-  useEffect(() => {
-    fetch("/api/schedule/announcements").then((res) => {
-      res.json().then((data) => {
-        setAnnouncements(data);
-      });
-    });
+  const load = useCallback(() => {
+    setLoadError("");
+    setAnnouncements(null);
+    fetch("/api/schedule/announcements")
+      .then((res) => {
+        if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
+        return res.json();
+      })
+      .then((data) => setAnnouncements(data))
+      .catch((err) => setLoadError(`Couldn't load announcements. ${err.message}`));
   }, []);
 
-  /**
-   * Submits a new announcement and sends it to the backend.
-   * Upon successful submission, clears the input fields and adds the new announcement to the state.
-   * @param {Event} e - The submit event triggered by the form.
-   */
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  /** Posts a new announcement; on success clears the form and adds it to the list. */
   const handleSubmit = (e) => {
+    e.preventDefault();
     const newBody = {
-      Date: new Date(e.target[0].value).toLocaleDateString("en-US", {
+      Date: new Date(form.date).toLocaleDateString("en-US", {
         timeZone: "UTC",
       }),
-      Title: e.target[1].value,
-      Content: e.target[2].value,
+      Title: form.title,
+      Content: form.content,
     };
-    e.preventDefault();
+    setPosting(true);
     fetch("/api/schedule/announcements", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(newBody),
-    }).then((res) =>
-      res.json().then((data) => {
-        if (data._id) {
-          alert("Announcement Successfully Added!");
-          e.target[0].value = "";
-          e.target[1].value = "";
-          e.target[2].value = "";
-          console.log(newBody);
-          setAnnouncements((prev) => {
-            return [...prev, { ...newBody, _id: data._id }];
-          });
-        }
-      })
-    );
+    })
+      .then((res) =>
+        res.json().then((data) => {
+          if (data._id) {
+            toast.success("Announcement Successfully Added!");
+            setForm({ date: "", title: "", content: "" });
+            setAnnouncements((prev) => [...prev, { ...newBody, _id: data._id }]);
+          } else {
+            toast.error(`Couldn't post the announcement. ${data?.message || ""}`.trim());
+          }
+        })
+      )
+      .catch(() => toast.error("Couldn't post the announcement. Check your connection and try again."))
+      .finally(() => setPosting(false));
   };
 
-  /**
-   * Deletes an announcement from the backend and removes it from the state.
-   * @param {string} id - The id of the announcement to be deleted.
-   */
-  const handleDelete = (id) => {
-    fetch("/api/schedule/announcements/", {
-      method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        id: id,
-      }),
-    }).then((res) => {
+  /** Deletes an announcement after a confirmation. */
+  const handleDelete = async (announcement) => {
+    const ok = await confirm({
+      title: "Delete this announcement?",
+      message: (
+        <>
+          <b>{announcement.Title}</b> will disappear from the Schedule App.
+        </>
+      ),
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+
+    const id = announcement._id;
+    try {
+      const res = await fetch("/api/schedule/announcements/", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: id,
+        }),
+      });
       if (res.status == 200) {
         setAnnouncements((prev) => {
           const newAnnouncements = [...prev];
@@ -73,98 +113,108 @@ export default function AnnouncementPage() {
           );
           return newAnnouncements;
         });
+        toast.success("Announcement deleted.");
+      } else {
+        toast.error(`Couldn't delete the announcement. ${await responseMessage(res)}`);
       }
-    });
+    } catch {
+      toast.error("Couldn't delete the announcement. Check your connection and try again.");
+    }
   };
 
-  if (!announcements) {
-    return (
-      <div className="flex w-full h-100vh items-center justify-center">
-        <ReactLoading type="spin" color="#101010" />
-      </div>
-    );
-  }
   return (
-    <>
-      <Head>
-        <title>Announcements</title>
-      </Head>
+    <ScheduleLayout tab="announcements" title="Announcements">
+      <section className="card mx-auto w-full max-w-[860px] gap-4 p-6">
+        <SectionHeader
+          icon="bi-megaphone-fill"
+          tone="red"
+          title="Announcements"
+          subtitle="Shown to students in the Schedule App."
+        />
 
-      <div className="flex flex-nowrap justify-between mb-8 ">
-        <form
-          onSubmit={handleSubmit}
-          className="py-2 px-5 bg-gray-100 h-fit rounded-lg min-w-[20rem]"
-        >
-          <h1 className="text-lg font-semibold mb-3">New Announcement</h1>
-          <div className="flex flex-col gap-y-2 ">
-            <div>
-              <h1 className="mb-1">Date:</h1>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-2.5 rounded-[14px] bg-soft p-4">
+          <label className="lbl">
+            Title
+            <input
+              required
+              id="title"
+              type="text"
+              className="fld"
+              placeholder="Yearbook orders close Friday"
+              value={form.title}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+            />
+          </label>
+          <label className="lbl">
+            Message
+            <textarea
+              required
+              id="content"
+              rows={3}
+              className="fld"
+              placeholder="What should students know?"
+              value={form.content}
+              onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
+            />
+          </label>
+          <div className="flex flex-wrap items-end gap-2.5">
+            <label className="lbl flex-[0_1_200px]">
+              Date
               <input
                 required
                 id="date"
                 type="date"
-                className="rounded-md py-1"
+                className="fld"
+                value={form.date}
+                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
               />
-            </div>
-            <div>
-              <h1 className="mb-1">Title:</h1>
-              <input
-                required
-                id="title"
-                type="text"
-                className="rounded-md w-full py-1 px-1"
-              />
-            </div>
-            <div>
-              <h1 className="mb-1">Content:</h1>
-              <textarea
-                required
-                id="content"
-                className="pb-32 rounded-md w-full py-1 px-1"
-              />
-            </div>
+            </label>
+            <span className="flex-grow" />
+            <button type="submit" disabled={posting} className="btn-danger px-[22px] py-2.5 text-[.9rem]">
+              <i className="bi bi-send" aria-hidden="true" /> {posting ? "Posting…" : "Post announcement"}
+            </button>
           </div>
-          <button
-            type="submit"
-            className="px-3 py-2 bg-blue-600 mt-5 text-white rounded-lg mb-1"
-          >
-            Submit
-          </button>
         </form>
 
-        <div className="flex w-fit justify-center px-5">
-          <div>
-            <h1 className="text-lg font-semibold mb-2">Announcements</h1>
-            {announcements.map((announcement) => (
-              <div
-                key={announcement._id}
-                className="py-2 px-5 bg-gray-100 rounded-lg mb-3"
-              >
-                <div className="flex gap-x-3 items-center">
-                  <h1 className="text-lg font-light">{announcement.Title}</h1>
-                  <svg
-                    onClick={() => handleDelete(announcement._id)}
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    strokeWidth={1.5}
-                    stroke="currentColor"
-                    className="w-5 h-5 text-red-600 cursor-pointer hover:text-red-800"
+        <ListState
+          loading={!announcements && !loadError}
+          error={loadError}
+          onRetry={load}
+          empty={announcements && announcements.length === 0}
+          emptyIcon="bi-megaphone"
+          emptyTitle="No announcements"
+          emptyMessage="Posted announcements show up here."
+          loadingLabel="Loading announcements…"
+        >
+          <div className="flex flex-col">
+            {/* Newest first (the API returns oldest first). */}
+            {[...(announcements || [])].reverse().map((announcement) => {
+              const b = dateBadge(announcement.Date);
+              return (
+                <div key={announcement._id} className="flex items-start gap-3.5 border-t border-divider px-1 py-3.5">
+                  <span className="min-w-[54px] rounded-[10px] bg-tint py-1.5 text-center text-[.8rem] font-bold leading-tight text-royal">
+                    {b.mon}
+                    <br />
+                    <span className="text-[1.1rem]">{b.day}</span>
+                  </span>
+                  <div className="flex min-w-0 flex-grow flex-col gap-0.5">
+                    <b className="text-[.95rem]">{announcement.Title}</b>
+                    <span className="whitespace-pre-line break-words text-[.85rem] text-muted">{announcement.Content}</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Delete announcement ${announcement.Title}`}
+                    className="icon-btn text-red-dark"
+                    onClick={() => handleDelete(announcement)}
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"
-                    />
-                  </svg>
+                    <i className="bi bi-trash3" />
+                  </button>
                 </div>
-                <h1 className="text-sm mb-1">{announcement.Date}</h1>
-                <p className="text-sm w-fit">{announcement.Content}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
-        </div>
-      </div>
-    </>
+        </ListState>
+      </section>
+    </ScheduleLayout>
   );
 }
