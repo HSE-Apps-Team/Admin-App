@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* In-page links (the Home shortcut tiles) scroll smoothly instead of jumping. */
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
   background: #f7f8fa;
   color: #1b2333;
