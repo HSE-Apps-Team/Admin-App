@@ -1,34 +1,35 @@
 # HSE Admin App
 
-The HSE Admin App is a comprehensive web application designed specifically for school administrators to manage and organize various aspects of school administration with ease. The app streamlines the management of schedules, events, announcements, courses, and diploma programs. It offers an intuitive interface for creating and editing regular and special schedules, managing school events and announcements, and handling course-related data. Furthermore, it provides functionality to add, edit, and delete subjects and tags associated with courses, and manage diploma programs. Built with Next.js, this app is a one-stop solution for efficient school administration.
+The HSE Admin App is the internal control panel for the HSE Apps team's student-facing apps. Admins use it to keep HSE-SSOT (the shared student list) up to date and to run the Schedule app. It's built with Next.js (pages router), Tailwind, MongoDB for Schedule data, and Neon Postgres through Drizzle for HSE-SSOT.
 
-## Features
+## What's in it
 
-1. **Announcements Management**: Add, edit, and delete school announcements.
-2. **Events Management**: Add, edit, and delete school events, including special schedules and no-school days.
-3. **Main Schedules Management**: Edit existing schedules, change period details, and save or reset the schedule cache.
-4. **Special Schedules Management**: Create and manage custom special schedules, including adding periods, setting lunch periods, and changing period details.
-5. **Courses Management**: Add, edit, delete, and fetch course data, including course names, descriptions, requirements, additional information, and more.
-6. **Subjects and Tags Management**: Add, edit, and delete subjects and tags associated with courses. Update related course documents when subjects or tags are updated or deleted.
-7. **Diploma Programs Management**: View, add, edit, and delete diploma programs. Update diploma program data for the entire collection at once.
+1. **Home (`/`), HSE-SSOT.** Review student changes made in other apps (approve, edit, undo), upload the student roster (.csv, .xlsx or .xls, with a column check and a full preview before anything saves), and manage the two admin lists.
+2. **Schedule App (`/schedule/...`).** Calendar (day types, events, event types, Day Calculator, Break Clock, images), Bell Schedules, Special Schedules and Announcements. The Schedule app reads this MongoDB data, so the document shapes never change.
+3. A link to the **Royals Outreach** admin panel.
 
-## Prerequisites
+The old Courses section, the legacy Events page and the Reset Cache button were archived (see `src/archive/README.md`). Their API routes and data are untouched.
 
-Before running the HSE Admin App, make sure you have the following environment variables set:
+## Environment variables
 
-- `COURSES_MONGODB_URI`: The connection URI for the MongoDB instance holding course-related data.
-- `SCHEDULE_MONGODB_URI`: The connection URI for the MongoDB instance holding schedule-related data.
-- `ADMIN_PASSWORD`: the password to get in
+Put these in `.env.local` (git-ignored) or in your host's settings:
 
-These variables should be placed in a `.env.local` file at the root of the project.
+| Variable | Used for | Example |
+|---|---|---|
+| `ADMIN_PASSWORD` | The shared password for `/login` | `testPassword` |
+| `SCHEDULE_MONGODB_URI` | Schedule app data (MongoDB, database `Data`) | `mongodb+srv://user:pass@host/?retryWrites=true` |
+| `SSOT_DATABASE_URL` | HSE-SSOT (Neon Postgres), used only on the server by `/api/ssot/*` and drizzle-kit. Use the **pooled** connection string. | `postgresql://user:pass@ep-xxx-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require` |
+| `COURSES_MONGODB_URI` | Only for the archived Courses API routes. Optional. | `mongodb://...` |
 
-Example:
+Without `SSOT_DATABASE_URL`, the Home page shows "HSE-SSOT isn't connected yet" and the Schedule pages keep working.
 
-```bash
-COURSES_MONGODB_URI=mongodb://username:password@host:port/database?options
-SCHEDULE_MONGODB_URI=mongodb://username:password@host:port/database?options
-ADMIN_PASSWORD=testPassword
-```
+## HSE-SSOT database (Drizzle + Neon)
+
+- Schema: `src/lib/ssot/schema.js` defines `student_data`, `roster_uploads`, `student_changes`, `school_admin_data` and `other_app_admin`.
+- Migrations: `db/migrations/`. `0000_init_ssot.sql` creates every table. It has **not** been run anywhere.
+- `npm run db:generate` writes a new migration after you change the schema. It needs no database.
+- `npm run db:migrate` applies pending migrations to `SSOT_DATABASE_URL`. Run it only against the database you mean to change (try a Neon branch first).
+- Before the app can be used, add at least one admin, because the last admin can't be removed. For example: `insert into other_app_admin (id, email, "fName", "lName") values ('20001', 'you@hseapps.org', 'First', 'Last');`
 
 ## How to run the app
 
