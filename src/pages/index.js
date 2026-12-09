@@ -6,6 +6,7 @@ import AppShell, { OUTREACH_URL } from "@/src/components/layout/AppShell";
 import ReviewChanges from "@/src/components/home/ReviewChanges";
 import RosterUpload from "@/src/components/home/RosterUpload";
 import Admins from "@/src/components/home/Admins";
+import RosterTable from "@/src/components/home/RosterTable";
 import { useCurrentUser } from "@/src/lib/user";
 import { nf } from "@/src/lib/ssot/client";
 
@@ -95,6 +96,7 @@ export default function Home() {
           </a>
           <Tile href="#roster" title="Upload roster" icon="bi-cloud-arrow-up-fill" arrow="bi-arrow-down" />
           <Tile href="#admins" title="Admins" icon="bi-shield-lock-fill" arrow="bi-arrow-down" />
+          <Tile href="#roster-table" title="Browse roster" icon="bi-people-fill" arrow="bi-arrow-down" />
           <Tile href="/schedule/calendar" title="Schedule Admin" logo={hseAppsLogo} arrow="bi-arrow-right" />
           <Tile href={OUTREACH_URL} external title="Royals Outreach" logo={outreachLogo} arrow="bi-box-arrow-up-right" />
         </nav>
@@ -102,6 +104,7 @@ export default function Home() {
         <ReviewChanges onOpenCount={onOpenCount} />
         <RosterUpload />
         <Admins />
+        <RosterTable />
       </main>
     </AppShell>
   );

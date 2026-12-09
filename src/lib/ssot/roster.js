@@ -239,3 +239,84 @@ export async function rosterStatus(db) {
   const recent = await db.select().from(rosterUploads).orderBy(desc(rosterUploads.uploadedAt)).limit(3);
   return { activeCount: count, latest: recent[0] || null, recent };
 }
+
+const SORTS = {
+  lName: [studentData.lName, studentData.fName],
+  fName: [studentData.fName, studentData.lName],
+  studentId: [studentData.studentId],
+  email: [studentData.email],
+  gradYear: [studentData.gradYear, studentData.lName, studentData.fName],
+  addedAt: [studentData.addedAt],
+};
+const PAGE_SIZES = [25, 50, 100];
+export const EXPORT_LIMIT = 10000;
+
+/**
+ * Searchable, paged view of student_data for the roster table.
+ * query: q, status (active|inactive|all), gradYear, source (roster|manual),
+ *        sort (see SORTS), dir (asc|desc), page (1-based), pageSize, all=1 (export: every match, no paging).
+ */
+export async function listStudents(db, query = {}) {
+  const where = [];
+  const status = ["active", "inactive", "all"].includes(query.status) ? query.status : "active";
+  if (status !== "all") where.push(eq(studentData.active, status === "active"));
+
+  const gradYear = Number(query.gradYear);
+  if (Number.isInteger(gradYear) && gradYear > 0) where.push(eq(studentData.gradYear, gradYear));
+  if (query.source === "roster" || query.source === "manual") where.push(eq(studentData.source, query.source));
+
+  const q = String(query.q || "").trim().slice(0, 100);
+  if (q) {
+    // Every word must match the ID, a name or the email; "jane doe" finds Jane Doe.
+    for (const word of q.split(/\s+/)) {
+      const like = `%${word.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+      where.push(
+        sql`(${studentData.studentId} ilike ${like} or ${studentData.fName} ilike ${like} or ${studentData.lName} ilike ${like} or ${studentData.email} ilike ${like})`
+      );
+    }
+  }
+  const cond = where.length ? and(...where) : undefined;
+
+  const sortCols = SORTS[query.sort] || SORTS.lName;
+  const dir = query.dir === "desc" ? desc : (c) => c;
+  const orderBy = [...sortCols.map(dir), studentData.studentId];
+
+  const exportAll = query.all === "1" || query.all === "true";
+  const pageSize = exportAll ? EXPORT_LIMIT : PAGE_SIZES.includes(Number(query.pageSize)) ? Number(query.pageSize) : 25;
+
+  const [{ total }] = await db.select({ total: sql`count(*)::int` }).from(studentData).where(cond);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = exportAll ? 1 : Math.min(Math.max(1, Math.floor(Number(query.page)) || 1), pages);
+
+  const rows = await db
+    .select({
+      studentId: studentData.studentId,
+      fName: studentData.fName,
+      lName: studentData.lName,
+      email: studentData.email,
+      gradYear: studentData.gradYear,
+      active: studentData.active,
+      source: studentData.source,
+      addedBy: studentData.addedBy,
+      addedAt: studentData.addedAt,
+    })
+    .from(studentData)
+    .where(cond)
+    .orderBy(...orderBy)
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+
+  // Filter options and totals for the header (unfiltered).
+  const years = await db
+    .selectDistinct({ gradYear: studentData.gradYear })
+    .from(studentData)
+    .orderBy(studentData.gradYear);
+  const [counts] = await db
+    .select({
+      active: sql`count(*) filter (where ${studentData.active})::int`,
+      inactive: sql`count(*) filter (where not ${studentData.active})::int`,
+    })
+    .from(studentData);
+
+  return { rows, total, page, pages, pageSize, gradYears: years.map((y) => y.gradYear), counts };
+}
