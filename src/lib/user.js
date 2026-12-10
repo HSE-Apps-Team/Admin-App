@@ -3,6 +3,8 @@
 
 import { useSession } from "next-auth/react";
 
+import { DEV_MODE, DEV_USER } from "@/src/lib/devMode";
+
 const NOBODY = Object.freeze({ firstName: "", lastName: "", email: null });
 
 /** Session (from useSession or auth()) -> { firstName, lastName, email }. */
@@ -15,7 +17,7 @@ export function fromSession(session) {
 /** Client side: the signed-in user. Names are empty for a moment while the session loads. */
 export function useCurrentUser() {
   const { data } = useSession();
-  return fromSession(data);
+  return DEV_MODE ? DEV_USER : fromSession(data);
 }
 
 /** "Jennifer Smith". */
