@@ -9,7 +9,7 @@ import { fullName, initials, useCurrentUser } from "@/src/lib/user";
 import hseAppsLogo from "@/public/hse-apps-logo.png";
 
 const OUTREACH_URL = "https://royalsoutreach.com/admin";
-const ROLL_CALL_URL = "https://royalrollcall.hseapps.org";
+const ROLL_CALL_URL = "https://royalrollcall.hseapps.org/admin";
 
 /**
  * The shared page frame: royal blue header band with a red bottom stripe,
