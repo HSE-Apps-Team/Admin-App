@@ -155,12 +155,19 @@ export function validateStudent(input, now = new Date()) {
  * Validates roster rows. rows: array of objects with the ROSTER_COLUMNS keys,
  * each carrying `rowNumber` (the spreadsheet row, for messages).
  * Duplicate IDs or emails make every row that shares them invalid.
+ * Exports sometimes repeat a student with a parent's email: when rows match on everything
+ * but the email and one has a student email, the rows without one are dropped.
  */
 export function validateRoster(rows, now = new Date()) {
-  const checked = rows.map((r, i) => {
+  const all = rows.map((r, i) => {
     const { value, reasons } = validateStudent(r, now);
     return { rowNumber: r.rowNumber ?? i + 2, value, raw: r, reasons: [...reasons] };
   });
+
+  const sameStudent = (c) => [c.value.studentId, c.value.fName.toLowerCase(), c.value.lName.toLowerCase(), c.value.gradYear].join("|");
+  const isStudentEmail = (c) => c.value.email.endsWith(STUDENT_EMAIL_DOMAIN);
+  const hasStudentRow = new Set(all.filter(isStudentEmail).map(sameStudent));
+  const checked = all.filter((c) => isStudentEmail(c) || !c.value.studentId || !hasStudentRow.has(sameStudent(c)));
 
   const count = (key) => {
     const m = new Map();
