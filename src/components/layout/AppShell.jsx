@@ -9,6 +9,7 @@ import { fullName, initials, useCurrentUser } from "@/src/lib/user";
 import hseAppsLogo from "@/public/hse-apps-logo.png";
 
 const OUTREACH_URL = "https://royalsoutreach.com/admin";
+const ROLL_CALL_URL = "https://royalrollcall.hseapps.org";
 
 /**
  * The shared page frame: royal blue header band with a red bottom stripe,
@@ -62,6 +63,10 @@ export default function AppShell({ title, active, band, bandClass = "", width = 
                 Royals Outreach <i className="bi bi-box-arrow-up-right text-[.75rem]" aria-hidden="true" />
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
+              <a href={ROLL_CALL_URL} target="_blank" rel="noopener noreferrer" className={navLink(false)}>
+                Royal Roll Call <i className="bi bi-box-arrow-up-right text-[.75rem]" aria-hidden="true" />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
             </nav>
             <span className="flex items-center gap-2.5 rounded-full bg-white/[.12] py-1.5 pl-1.5 pr-2">
               <span
@@ -84,4 +89,4 @@ export default function AppShell({ title, active, band, bandClass = "", width = 
   );
 }
 
-export { OUTREACH_URL };
+export { OUTREACH_URL, ROLL_CALL_URL };

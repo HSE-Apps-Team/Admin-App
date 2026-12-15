@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
-import AppShell, { OUTREACH_URL } from "@/src/components/layout/AppShell";
+import AppShell, { OUTREACH_URL, ROLL_CALL_URL } from "@/src/components/layout/AppShell";
 import ReviewChanges from "@/src/components/home/ReviewChanges";
 import RosterUpload from "@/src/components/home/RosterUpload";
 import Admins from "@/src/components/home/Admins";
@@ -12,6 +12,7 @@ import { nf } from "@/src/lib/ssot/client";
 
 import hseAppsLogo from "@/public/hse-apps-logo.png";
 import outreachLogo from "@/public/royals-outreach-logo.png";
+import rollCallLogo from "@/public/royal-roll-call-logo.png";
 
 function greeting(hour) {
   if (hour < 12) return "Good morning";
@@ -99,6 +100,7 @@ export default function Home() {
           <Tile href="#roster-table" title="Browse roster" icon="bi-people-fill" arrow="bi-arrow-down" />
           <Tile href="/schedule/calendar" title="Schedule Admin" logo={hseAppsLogo} arrow="bi-arrow-right" />
           <Tile href={OUTREACH_URL} external title="Royals Outreach" logo={outreachLogo} arrow="bi-box-arrow-up-right" />
+          <Tile href={ROLL_CALL_URL} external title="Royal Roll Call" logo={rollCallLogo} arrow="bi-box-arrow-up-right" />
         </nav>
 
         <ReviewChanges onOpenCount={onOpenCount} />
