@@ -29,8 +29,20 @@ export const ROSTER_COLUMNS = [
     key: "gradYear",
     header: "Grad Year",
     example: "2029",
-    rule: "Required · 4 digit year",
-    aliases: ["gradyear", "graduationyear", "grad", "classof", "class", "yog", "yearofgraduation"],
+    rule: "Required · 4 digit year, or the current grade (like 9)",
+    aliases: [
+      "gradyear",
+      "graduationyear",
+      "grad",
+      "classof",
+      "class",
+      "yog",
+      "yearofgraduation",
+      "grade",
+      "gradelevel",
+      "currentgrade",
+      "grd",
+    ],
   },
 ];
 
@@ -70,6 +82,31 @@ export function gradYearRange(now = new Date()) {
 
 const clean = (v) => String(v ?? "").trim();
 
+/** The calendar year the current school year ends in (school years roll over on July 1). */
+export function schoolYearEnd(now = new Date()) {
+  return now.getMonth() >= 6 ? now.getFullYear() + 1 : now.getFullYear();
+}
+
+const GRADE_WORDS = { k: 0, kindergarten: 0, freshman: 9, sophomore: 10, junior: 11, senior: 12 };
+
+/**
+ * Reads a grade level like "9", "09", "9th", "Grade 10", "Gr. 11", "Senior" or "K".
+ * Returns the grade (0–12) or null if the value isn't a grade.
+ */
+export function parseGrade(raw) {
+  const s = clean(raw).toLowerCase();
+  if (s in GRADE_WORDS) return GRADE_WORDS[s];
+  const m = s.match(/^(?:grade|gr\.?)?\s*(\d{1,2})(?:st|nd|rd|th)?(?:\s*grade)?$/);
+  if (!m) return null;
+  const g = Number(m[1]);
+  return g >= 0 && g <= 12 ? g : null;
+}
+
+/** Converts a current grade level to the year that student graduates. */
+export function gradeToGradYear(grade, now = new Date()) {
+  return schoolYearEnd(now) + (12 - grade);
+}
+
 /**
  * Checks one student's fields. Returns { value, reasons } where value is normalized
  * (trimmed, email lowercased, gradYear a number).
@@ -97,10 +134,18 @@ export function validateStudent(input, now = new Date()) {
   const { min, max } = gradYearRange(now);
   let gradYear = null;
   if (!gradRaw) reasons.push("Grad year is blank");
-  else if (!/^\d{4}$/.test(gradRaw)) reasons.push("Grad year must be a 4 digit year");
-  else {
+  else if (/^\d{4}$/.test(gradRaw)) {
     gradYear = Number(gradRaw);
     if (gradYear < min || gradYear > max) reasons.push(`Grad year must be between ${min} and ${max}`);
+  } else {
+    // Not a year: accept a current grade level and convert it.
+    const grade = parseGrade(gradRaw);
+    if (grade === null) reasons.push("Grad year must be a 4 digit year or a grade (like 9)");
+    else {
+      gradYear = gradeToGradYear(grade, now);
+      if (gradYear < min || gradYear > max)
+        reasons.push(`Grade ${grade} works out to grad year ${gradYear}, which is outside ${min}–${max}`);
+    }
   }
 
   return { value: { studentId, fName, lName, email, gradYear }, reasons };

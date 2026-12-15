@@ -10,6 +10,8 @@ import {
   ROSTER_COLUMNS,
   STUDENT_FIELD_LABELS,
   autoMapColumns,
+  gradeToGradYear,
+  parseGrade,
   rosterTemplateCsv,
   validateRoster,
 } from "@/src/lib/ssot/validation";
@@ -444,9 +446,21 @@ export default function RosterUpload() {
                   {mappedRows({ rows: sheet.rows.slice(0, 5) }, mapping).map((r) => (
                     <tr key={r.rowNumber}>
                       <Td className="text-muted">{r.rowNumber}</Td>
-                      {ROSTER_COLUMNS.map((c) => (
-                        <Td key={c.key}>{r[c.key] || <span className="text-faint">blank</span>}</Td>
-                      ))}
+                      {ROSTER_COLUMNS.map((c) => {
+                        const v = r[c.key];
+                        if (!v) return <Td key={c.key}><span className="text-faint">blank</span></Td>;
+                        const grade = c.key === "gradYear" && !/^\d{4}$/.test(String(v).trim()) ? parseGrade(v) : null;
+                        return (
+                          <Td key={c.key}>
+                            {v}
+                            {grade !== null && (
+                              <span className="ml-1.5 text-muted" title="Grade converted to grad year">
+                                <i className="bi bi-arrow-right text-faint" aria-label="becomes" /> {gradeToGradYear(grade)}
+                              </span>
+                            )}
+                          </Td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
